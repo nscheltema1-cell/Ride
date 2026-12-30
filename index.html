@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Ride</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#0d1117;color:#f0f3f6;font:16px system-ui,sans-serif;padding:12px 12px 40px;max-width:900px;margin:auto}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:17px;margin:20px 0 8px}
+button,select,input,.file{font:inherit;color:inherit;background:#21262d;border:1px solid #3d444d;border-radius:10px;padding:12px 14px;min-height:48px}
+button{cursor:pointer}.primary{background:#1f6feb;border-color:#1f6feb}.danger{background:#8e2a2a;border-color:#8e2a2a}
+input{width:110px}.file{display:inline-block;cursor:pointer}.file input{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin:8px 0}
+.muted{color:#9aa4ae;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{background:#161b22;border-radius:12px;padding:8px;text-align:center}
+.tile b{display:block;font-size:clamp(38px,12vw,64px);font-variant-numeric:tabular-nums;line-height:1.1}
+.tile span{color:#9aa4ae;font-size:13px}
+.mins{min-width:90px;text-align:center;font-size:22px}
+.workout{display:block;width:100%;text-align:left}
+svg.chart{touch-action:pan-y}svg text{fill:#9aa4ae;font-size:10px}
+svg{display:block;width:100%;background:#161b22;border-radius:10px;margin-top:6px}
+nav{display:flex;gap:8px;margin-bottom:10px}nav button{flex:1;padding:12px 4px}.done{border-color:#2ea043;opacity:.7}button:disabled{opacity:.35}nav button.on{border-color:#58a6ff}
+#msg{color:#ffb454;min-height:1.2em;margin:6px 0}
+.riding{padding:6px 8px}.riding h1{font-size:15px;margin:0}.riding #msg{font-size:13px;margin:2px 0;min-height:17px}
+.riding .grid{grid-template-columns:repeat(3,1fr);gap:5px}.riding .tile{padding:3px}.riding .tile b{font-size:30px}.riding .tile span{font-size:11px}
+.riding #prof svg{margin-top:5px}.riding #next{font-size:12px}
+.controls{flex-wrap:nowrap;gap:5px;margin:5px 0}.controls button{flex:1;min-width:0;min-height:44px;padding:4px;font-size:14px}
+.mini{font-size:12px;color:#9aa4ae;margin-top:4px}.mini b{color:#f0f3f6;font-size:14px}.blank{font-size:12px;padding:8px 0}
+.riding svg.chart{margin-top:1px}
+</style>
+</head>
+<body>
+<nav id="nav"><button data-v="home">Home</button><button data-v="library">Workouts</button><button data-v="plan">Plan</button><button data-v="history">History</button></nav>
+<div id="msg" role="status"></div>
+<main id="app"></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=t=>{$('#msg').textContent=t};
+const store={
+  get(k,d){try{const v=localStorage.getItem('ride.'+k);return v?JSON.parse(v):d}catch{return d}},
+  set(k,v){try{localStorage.setItem('ride.'+k,JSON.stringify(v))}catch{say('Could not save: browser storage is full or blocked. Back up your data.')}},
+  del(k){try{localStorage.removeItem('ride.'+k)}catch{}}
+};
+
+/* ---------- Workouts: built to the chosen length. Segments are [seconds, %FTP, label, end %FTP] ---------- */
+const TYPES={rec:'Recovery',z:'Zone 2',ss:'Sweet spot',th:'Threshold',vo:'VO2max',sp:'Sprints',ramp:'FTP test'};
+const LENGTHS=[20,30,45,60,75,90];
+const rep=(n,...s)=>Array.from({length:n},()=>s).flat();
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const toSegs=list=>list.map(([s,p,label,e])=>({s,p,e:e??p,label,watts:null}));
+function make(id,mins){
+  if(id==='ramp'){
+    const segs=[[300,0,'Warm up'],...Array.from({length:25},(_,i)=>[60,0,'Step '+(i+1)])]
+      .map(([s,p,label],i)=>({s,p,e:p,label,watts:i?80+i*20:80}));
+    return{id,name:'FTP ramp test',type:TYPES.ramp,segs,s:1800,mins:30};
+  }
+  const warm=clamp(Math.round(mins*.18),4,10)*60,cool=clamp(Math.round(mins*.1),2,6)*60;
+  const main=mins*60-warm-cool;
+  let body=[],name,filler=65;
+  /* interval sessions: cap the hard work, fill the rest with steady riding */
+  const blocks=(label,pct,work,rest,maxWork)=>{
+    const n=Math.max(1,Math.min(Math.floor(main/((work+rest)*60)),Math.floor(maxWork/work)));
+    body=rep(n,[work*60,pct,label],[rest*60,52,'Easy']);
+    name=TYPES[id]+' '+n+' x '+work;
+  };
+  if(id==='rec'){body=[[main,55,'Easy']];name='Recovery spin'}
+  else if(id==='z'){body=[[main,66,'Zone 2']];name='Zone 2 base'}
+  else if(id==='ss')blocks('Sweet spot',90,main<=1080?5:main<=1440?8:main<=2400?10:14,2,56);
+  else if(id==='th')blocks('Threshold',100,main<=1080?4:main<=1920?6:8,2.5,40);
+  else if(id==='vo'){const w=main<=1440?2:3;blocks('Hard',115,w,w,24);filler=60}
+  else if(id==='sp'){
+    const sets=clamp(Math.floor((main+180)/820),1,3),set=rep(8,[20,160,'Sprint'],[60,50,'Easy']);
+    for(let i=0;i<sets;i++)body.push(...(i?[[180,55,'Set break']]:[]),...set);
+    name='Sprints '+sets*8+' x 20s';filler=60;
+  }else return null;
+  const left=main-body.reduce((a,x)=>a+x[0],0);
+  if(left>0)body.push([left,filler,'Steady']);
+  const segs=toSegs([[warm,45,'Warm up',70],...body,[cool,60,'Cool down',40]]);
+  return{id,name,type:TYPES[id],segs,s:mins*60,mins};
+}
+const FREE={id:'free',name:'Free ride',type:'Free',segs:[],s:0};
+/* rebuild the workout of an unfinished ride, including ids saved by the first version */
+function workoutFor(saved){
+  if(saved.wid==='free')return FREE;
+  const m=String(saved.wid).match(/^([a-z]+)(\d*)$/);
+  return m?make(m[1],saved.mins||+m[2]||30):null;
+}
+
+/* ---------- Devices ---------- */
+const live={power:0,cadence:0,speed:0,hr:0,at:0,hrAt:0};
+const dev={trainer:null,cp:null,hr:null,demo:false,ready:false};
+let queue=Promise.resolve(), pending=null;
+const fresh=()=>Date.now()-live.at<4000;
+
+function parseBike(v){
+  const f=v.getUint16(0,true);let i=2;
+  if(!(f&1)){live.speed=v.getUint16(i,true)/100;i+=2}
+  if(f&2)i+=2;
+  if(f&4){live.cadence=v.getUint16(i,true)/2;i+=2}
+  if(f&8)i+=2;
+  if(f&16)i+=3;
+  if(f&32)i+=2;
+  if(f&64){live.power=Math.max(0,v.getInt16(i,true));i+=2}
+  if(f&128)i+=2;
+  if(f&256)i+=5;
+  if(f&512){if(!dev.hr){live.hr=v.getUint8(i);live.hrAt=Date.now()}i+=1}
+  live.at=Date.now();
+}
+
+/* Control point writes must go one at a time, each waiting for the trainer's reply */
+function command(bytes){
+  const run=async()=>{
+    const cp=dev.cp;if(!cp)return false;
+    let timer;
+    const reply=new Promise(res=>{pending={op:bytes[0],res};timer=setTimeout(()=>res(0),2000)});
+    try{await cp.writeValueWithResponse(new Uint8Array(bytes))}
+    catch(e){clearTimeout(timer);pending=null;return false}
+    const code=await reply;clearTimeout(timer);pending=null;return code===1;
+  };
+  return queue=queue.then(run,run);
+}
+function onReply(e){
+  const v=e.target.value;
+  if(v.getUint8(0)===0x80&&pending&&v.getUint8(1)===pending.op)pending.res(v.getUint8(2));
+}
+
+async function setupTrainer(){
+  const server=await dev.trainer.gatt.connect();
+  const svc=await server.getPrimaryService(0x1826);
+  const data=await svc.getCharacteristic(0x2AD2);
+  data.addEventListener('characteristicvaluechanged',e=>parseBike(e.target.value));
+  await data.startNotifications();
+  const cp=await svc.getCharacteristic(0x2AD9);
+  cp.addEventListener('characteristicvaluechanged',onReply);
+  await cp.startNotifications();
+  dev.cp=cp;
+  if(!await command([0x00]))throw new Error('The trainer did not give control. Close other cycling apps and try again.');
+  await command([0x07]);
+  dev.ready=true;if(ride)ride.sent=null;
+}
+async function useTrainer(d){
+  if(dev.trainer!==d){dev.trainer=d;d.addEventListener('gattserverdisconnected',reconnect)}
+  dev.demo=false;
+  await setupTrainer();store.set('trainerId',d.id);
+}
+async function connectTrainer(){
+  if(!navigator.bluetooth){say('This browser has no Web Bluetooth. Open this page in Chrome on your Galaxy.');return}
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]},{namePrefix:'VICTORY'}],optionalServices:[0x1826]});
+    say('Connecting...');await useTrainer(d);say('Trainer connected.');
+  }catch(e){dev.ready=false;say('Trainer not connected: '+e.message)}
+  if(view!=='ride')show(view);
+}
+async function reconnect(){
+  dev.ready=false;dev.cp=null;
+  for(let i=1;i<=10;i++){
+    say('Trainer disconnected. Reconnecting ('+i+'/10)...');
+    try{await setupTrainer();say('Trainer reconnected.');return}catch{await new Promise(r=>setTimeout(r,2000))}
+  }
+  say('Could not reconnect. Tap Connect trainer.');if(view!=='ride')show(view);
+}
+const hrSeen=new WeakSet();
+async function useHR(d){
+  const setup=async()=>{
+    const c=await (await (await d.gatt.connect()).getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+    c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);live.hrAt=Date.now()});
+    await c.startNotifications();dev.hr=d;store.set('hrId',d.id);
+  };
+  await setup();
+  if(!hrSeen.has(d)){hrSeen.add(d);d.addEventListener('gattserverdisconnected',()=>setup().catch(()=>{dev.hr=null;say('Heart rate monitor disconnected.')}))}
+}
+async function connectHR(){
+  if(!navigator.bluetooth){say('This browser has no Web Bluetooth.');return}
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+    await useHR(d);say('Heart rate monitor connected.');
+  }catch(e){say('Heart rate monitor not connected: '+e.message)}
+  if(view!=='ride')show(view);
+}
+
+/* Reconnect to the devices used last time. Chrome only remembers them with its new Bluetooth permissions setting on. */
+const canAuto=()=>!!navigator.bluetooth?.getDevices;
+async function waitAndUse(d,use,done,label){
+  const stop=new AbortController();
+  if(d.watchAdvertisements){
+    try{
+      const seen=new Promise(res=>{d.addEventListener('advertisementreceived',res,{once:true});setTimeout(res,120000)});
+      await d.watchAdvertisements({signal:stop.signal});await seen;
+    }catch{}
+    stop.abort();
+  }
+  for(let i=0;i<3&&!done();i++){
+    try{await use(d);say(label+' connected.');if(view==='home')show('home');return}
+    catch{await new Promise(r=>setTimeout(r,3000))}
+  }
+}
+async function autoConnect(){
+  if(!canAuto())return;
+  try{
+    const known=await navigator.bluetooth.getDevices();
+    const t=known.find(d=>d.id===store.get('trainerId')),h=known.find(d=>d.id===store.get('hrId'));
+    if(t||h)say('Looking for your devices. Turn on the trainer and start Broadcast Heart Rate on your watch.');
+    if(t)waitAndUse(t,useTrainer,()=>dev.ready,'Trainer');
+    if(h)waitAndUse(h,useHR,()=>!!dev.hr,'Heart rate monitor');
+  }catch{}
+}
+function demo(){dev.demo=!dev.demo;say(dev.demo?'Demo mode on: numbers are simulated and demo rides do not count in totals.':'Demo mode off.');show(view)}
+
+/* ---------- Ride engine ---------- */
+let ride=null, view='home', wake=null;
+const ftp=()=>store.get('ftp',150);
+const age=()=>store.get('age',39);
+const maxHR=()=>store.get('maxhr',0)||Math.round(208-.7*age());
+/* [low, high] in bpm for a power target given as % of FTP. Sprints are too short for heart rate to follow. */
+function hrRange(pct){
+  if(pct==null||pct>130)return null;
+  const z=pct<=57?[.5,.6]:pct<=75?[.6,.7]:pct<=87?[.7,.8]:pct<=94?[.8,.87]:pct<=105?[.85,.92]:[.9,.95];
+  return z.map(f=>Math.round(maxHR()*f));
+}
+function hrAim(){
+  if(ride.wid==='ramp')return null;
+  if(ride.wid==='free')return hrRange(65);
+  return hrRange(target()/ftp()*100);
+}
+async function keepAwake(){try{if(ride&&navigator.wakeLock&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',keepAwake);
+
+function segmentAt(w,t){
+  let start=0;
+  for(let i=0;i<w.segs.length;i++){const s=w.segs[i];if(t<start+s.s)return{s,i,start};start+=s.s}
+  return null;
+}
+function target(){
+  const c=segmentAt(ride.w,ride.pos);if(!c)return 0;
+  const {s,start}=c;
+  if(s.watts)return s.watts;
+  return Math.round(ftp()*(s.p+(s.e-s.p)*(ride.pos-start)/s.s)/100*ride.intensity/100);
+}
+function startRide(w,saved){
+  if(!dev.demo&&!dev.ready){say('Connect the trainer first, or turn on demo mode.');show('home');return}
+  ride=saved?{...saved,w:workoutFor(saved),manual:true,sent:null,last:Date.now(),idle:0,paused:true}
+   :{wid:w.id,mins:w.mins,w,date:new Date().toISOString(),pos:0,time:0,dist:0,samples:[],intensity:100,grade:0,demo:dev.demo,manual:false,paused:true,last:Date.now(),idle:0,acc:0,sent:null};
+  if(!ride.w){ride=null;return}
+  say(saved?'Tap Resume when you are ready.':'Start pedalling to begin.');show('ride');keepAwake();
+}
+function sendTarget(){
+  if(!dev.ready||!ride||dev.demo)return;
+  let key,bytes;
+  if(ride.wid==='free'){
+    const g=Math.round(ride.grade*100);
+    key='g'+g;bytes=[0x11,0,0,g&255,(g>>8)&255,40,51];
+  }else{
+    const w=ride.paused?Math.round(ftp()*.4):target();
+    key='p'+w;bytes=[0x05,w&255,(w>>8)&255];
+  }
+  if(ride.sent!==key){
+    ride.sent=key;const r=ride;
+    command(bytes).then(ok=>{if(!ok&&ride===r){r.sent=null;say('Trainer did not accept the last resistance change. Retrying.')}});
+  }
+}
+function tick(){
+  if(!ride)return;
+  const now=Date.now(),dt=Math.min((now-ride.last)/1000,2);ride.last=now;
+  if(dev.demo){
+    const t=ride.wid==='free'?120+ride.grade*15:target();
+    live.power=Math.max(0,Math.round(t+Math.random()*10-5));live.cadence=88+Math.round(Math.random()*4);
+    live.speed=30;live.hr=Math.round(105+live.power/6);live.at=live.hrAt=now;
+  }
+  const pedalling=fresh()&&(live.cadence>20||live.power>20);
+  ride.idle=pedalling?0:ride.idle+dt;
+  if(pedalling&&ride.paused&&!ride.manual){ride.paused=false;say('')}
+  if(!ride.paused&&ride.idle>3){ride.paused=true;say('Paused. Pedal to resume.')}
+  if(!ride.paused){
+    ride.time+=dt;ride.pos+=dt;ride.acc+=dt;
+    if(fresh())ride.dist+=live.speed/3600*dt;
+    while(ride.acc>=1){
+      ride.acc-=1;
+      ride.samples.push([Math.round((now-Date.parse(ride.date))/1000),fresh()?live.power:0,fresh()?Math.round(live.cadence):0,now-live.hrAt<5000?live.hr:0,Math.round(ride.dist*1000),ride.wid==='free'?0:target(),Math.floor(ride.pos)]);
+    }
+    if(ride.samples.length%5===0){const{w,sent,...s}=ride;store.set('current',s)}
+    if(ride.w.s&&ride.pos>=ride.w.s){finish();return}
+  }
+  sendTarget();paintRide();
+}
+setInterval(tick,250);
+
+function stats(r){
+  const s=r.samples,n=s.length||1,p=s.map(x=>x[1]);
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+  let np=avg(p);
+  if(p.length>=30){
+    let sum=0,q=0,c=0;
+    for(let i=0;i<p.length;i++){sum+=p[i];if(i>=30)sum-=p[i-30];if(i>=29){q+=(sum/30)**4;c++}}
+    np=Math.round((q/c)**.25);
+  }
+  const t=s.filter(x=>x[5]);
+  const best60=p.length>=60?Math.max(...p.slice(59).map((_,i)=>p.slice(i,i+60).reduce((a,b)=>a+b,0)/60)):0;
+  return{avg:avg(p),np,hr:avg(s.map(x=>x[3]).filter(Boolean)),kj:Math.round(p.reduce((a,b)=>a+b,0)/1000),
+    onTarget:t.length?Math.round(100*t.filter(x=>Math.abs(x[1]-x[5])<=x[5]*.07).length/n):null,best60};
+}
+function finish(){
+  const r=ride;if(!r)return;ride=null;
+  if(wake)wake.release().catch(()=>{});
+  if(dev.ready)command([0x05,50,0]);
+  store.del('current');
+  if(r.samples.length<10){say('Ride too short to save.');show('home');return}
+  const st=stats(r);
+  const rec={id:Date.now(),date:r.date,name:r.w.name,type:r.w.type,demo:r.demo,time:Math.round(r.time),dist:+r.dist.toFixed(2),ftp:ftp(),...st,samples:r.samples};
+  const h=store.get('history',[]);h.push(rec);store.set('history',h);
+  const pl=getPlan();
+  if(r.plan&&!r.demo&&pl&&pl.start===r.plan.start&&pl.id===r.plan.id&&r.time>=r.w.s*.7)markDone(r.plan.key,true);
+  say('Ride saved.');view='summary';document.body.classList.remove('riding');summary(rec);
+}
+
+/* ---------- Training plans: 12 weeks, days Monday to Sunday ---------- */
+const bike=(id,mins,title)=>({sport:'Bike',id,mins,title});
+const other=(sport,title,detail)=>({sport,title,detail});
+const rest={sport:'Rest',title:'Rest day'};
+
+/* per week: [quality ride, mins, long ride mins, easy run, long run, run off the bike, swim metres] */
+const TRI=[
+ ['ss',30,30,20,25,0,800],['ss',30,45,25,30,0,900],['ss',45,45,25,35,0,1100],['z',30,30,20,25,0,800],
+ ['ss',45,60,25,35,10,1200],['th',45,60,30,40,15,1400],['th',45,75,30,40,15,1500],['z',30,45,20,30,0,1000],
+ ['vo',45,75,30,45,20,1600],['th',45,75,35,45,20,1600],['vo',30,60,25,35,15,1200]];
+function triWeek(n,dist){
+  const olympic=dist==='olympic';
+  const swim=(m,focus)=>other('Swim',(Math.round(m*(olympic?1.6:1)/100)*100)+' m swim',focus);
+  if(n===12)return[rest,swim(600,'Relaxed, with a few short faster lengths'),bike('z',30,'Easy spin'),other('Run','20 min easy run','Include 4 short pickups'),rest,bike('rec',20,'Leg loosener'),
+    other('Race',(olympic?'Olympic: 1.5 km swim, 40 km ride, 10 km run':'Sprint: 750 m swim, 20 km ride, 5 km run'),'Start easier than feels necessary')];
+  const [q,qm,long,run,longRun,brick,m]=TRI[n-1],extra=olympic?10:0;
+  const sat=bike('z',Math.min(90,long+(olympic?15:0)),'Long ride');
+  if(brick)sat.detail='Straight after: '+(brick+(olympic?5:0))+' min run';
+  return[rest,swim(m,'Technique: drills, then steady lengths'),bike(q,qm,'Quality ride'),other('Run',(run+extra)+' min easy run','Conversational pace'),
+    swim(m+100,'Endurance: longer repeats, short rests'),sat,other('Run',(longRun+extra)+' min long run','Easy throughout')];
+}
+
+/* per week: [interval ride, mins, zone 2 mins, long ride mins, sets x reps] */
+const LEAN=[
+ ['ss',30,30,45,'3 x 10'],['ss',30,30,45,'3 x 10'],['ss',45,30,60,'3 x 10'],['z',30,20,45,'2 x 8'],
+ ['th',30,30,60,'3 x 8'],['th',45,45,60,'4 x 8'],['sp',30,45,75,'4 x 8'],['z',30,30,45,'2 x 8'],
+ ['vo',30,45,60,'4 x 6'],['vo',45,45,75,'4 x 6'],['sp',30,45,75,'4 x 6'],['z',30,30,45,'2 x 8']];
+function leanWeek(n){
+  const [q,qm,z,long,sets]=LEAN[n-1];
+  const lift=(name,list)=>other('Strength',name,sets+': '+list+'. Leave 2 reps in the tank.');
+  return[lift('Strength A','goblet squat, Romanian deadlift, dumbbell floor press, barbell row, plank'),
+    bike(q,qm,'Interval ride'),other('Walk','30 to 45 min walk','Easy, any time of day'),
+    lift('Strength B','deadlift, reverse lunge, dumbbell shoulder press, one-arm row, dead bug'),
+    bike('z',z,'Zone 2 ride'),bike('z',long,'Long ride'),rest];
+}
+const PLANS={
+  tri:{name:'Triathlon',blurb:'12 weeks of swim, bike and run. Assumes you can already swim 400 m without stopping (1,000 m for Olympic).',
+    phase:n=>n===12?'Race week':n===4||n===8?'Easier week':n<4?'Base':n<8?'Build':'Peak',week:triWeek},
+  lean:{name:'Get lean',blurb:'12 weeks of strength, riding and walking. This covers training only; eating habits matter a lot for getting lean.',
+    phase:n=>n%4===0?'Easier week':n<4?'Foundation':n<8?'Build':'Sharpen',week:n=>leanWeek(n)}
+};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const getPlan=()=>{const p=store.get('plan',null);return p&&PLANS[p.id]&&Number.isFinite(p.start)?{...p,done:p.done||{}}:null};
+const weekNow=p=>Math.floor(Math.round((monday(Date.now())-p.start)/864e5)/7)+1;
+const today=()=>(new Date().getDay()+6)%7;
+let shownWeek=null;
+
+function sessionCard(p,n,i,s){
+  const key=n+'-'+i,done=p.done[key],date=new Date(addDays(p.start,(n-1)*7+i));
+  return`<div class="card${done?' done':''}"><div class="muted">${DAYS[i]} ${date.getDate()}/${date.getMonth()+1} · ${s.sport}</div>
+  <b>${esc(s.title)}${s.id?' · '+s.mins+' min':''}</b>
+  ${s.id?`<div class="muted">${esc(make(s.id,s.mins).name)}</div>${profile(make(s.id,s.mins),null,30)}`:''}
+  ${s.detail?`<div class="muted">${esc(s.detail)}</div>`:''}
+  ${s.sport==='Rest'?'':`<div class="row">${s.id?`<button class="primary" data-ride="${key}">Ride</button>`:''}<button data-done="${key}">${done?'Done ✓':'Mark done'}</button></div>`}</div>`;
+}
+function plan(){
+  const p=getPlan();
+  if(!p){
+    app.innerHTML=`<h1>Training plans</h1>${Object.entries(PLANS).map(([id,x])=>`<div class="card"><b>${x.name}</b><p class="muted">${x.blurb}</p>
+    ${id==='tri'?'<div class="row"><select id="dist" aria-label="Race distance"><option value="sprint">Sprint distance</option><option value="olympic">Olympic distance</option></select></div>':''}
+    <div class="row"><button class="primary" data-start="${id}" data-off="0">Start this week</button><button data-start="${id}" data-off="7">Start next Monday</button></div></div>`).join('')}
+    <div class="muted">If you're new to this much training or something hurts, check with a doctor first.</div>`;
+    return;
+  }
+  const x=PLANS[p.id],now=weekNow(p),n=clamp(shownWeek??now,1,12),sessions=x.week(n,p.dist);
+  const total=sessions.filter(s=>s.sport!=='Rest').length,done=sessions.filter((s,i)=>s.sport!=='Rest'&&p.done[n+'-'+i]).length;
+  app.innerHTML=`<h1>${x.name}${p.id==='tri'?' · '+(p.dist==='olympic'?'Olympic':'Sprint'):''}</h1>
+  <div class="muted">${now<1?'Starts next Monday.':now>12?'Plan finished.':'You are in week '+now+'.'}</div>
+  <div class="row"><button data-week="${n-1}" ${n<2?'disabled':''} aria-label="Previous week">‹</button><b class="mins">Week ${n} of 12</b><button data-week="${n+1}" ${n>11?'disabled':''} aria-label="Next week">›</button></div>
+  <div>${x.phase(n)} · ${done} of ${total} done</div>
+  ${sessions.map((s,i)=>sessionCard(p,n,i,s)).join('')}
+  <div class="row"><button class="danger" id="quit">Leave plan</button></div>`;
+  $('#quit').onclick=()=>{if(confirm('Leave this plan? Your ticks will be cleared. Ride history stays.')){store.del('plan');shownWeek=null;plan()}};
+}
+function todayCard(){
+  const p=getPlan();if(!p)return'';
+  const n=weekNow(p);if(n<1||n>12)return'';
+  return`<h2>Today in your plan</h2>${sessionCard(p,n,today(),PLANS[p.id].week(n,p.dist)[today()])}`;
+}
+function markDone(key,on){
+  const p=getPlan();if(!p)return;
+  if(on)p.done[key]=Date.now();else delete p.done[key];
+  store.set('plan',p);
+}
+function planClick(d){
+  if(d.start){
+    store.set('plan',{id:d.start,dist:$('#dist')?.value||'sprint',start:addDays(monday(Date.now()),+d.off),done:{}});
+    shownWeek=null;plan();
+  }else if(d.week){shownWeek=+d.week;plan()}
+  else if(d.done){markDone(d.done,!getPlan().done[d.done]);const y=scrollY;show(view);scrollTo(0,y)}
+  else if(d.ride){
+    const p=getPlan(),[n,i]=d.ride.split('-').map(Number),s=PLANS[p.id].week(n,p.dist)[i];
+    startRide(make(s.id,s.mins));
+    if(ride)ride.plan={start:p.start,id:p.id,key:d.ride};
+  }
+}
+
+/* ---------- Charts: one measure per chart; touch or hover to read a value ---------- */
+const HUE={power:'#3987e5',dist:'#199e70',hr:'#e66767',mins:'#3987e5'};
+let charts=[];
+function chart({title,values,labels,color,unit,bar,target,band,empty,small}){
+  const head=small?`<div class="mini">${title}</div>`:`<h2>${title}</h2>`,nums=values.filter(v=>v!=null);
+  const extra=[...(target||[]),...(band||[]).flat()].filter(v=>v!=null);
+  if(!nums.length&&!extra.length)return head+`<div class="${small?'blank':'card'} muted">${empty||'No data yet.'}</div>`;
+  const L=36,R=394,T=small?7:10,B=small?76:124,H=small?82:146,n=values.length;
+  const top=Math.max(...nums,...extra,1),low=bar||unit!=='bpm'?0:Math.max(0,Math.floor((Math.min(...nums,...extra)-10)/10)*10);
+  const step=(()=>{const raw=(top-low)/(small?2:3)||1,m=10**Math.floor(Math.log10(raw));return[1,2,5,10].map(k=>k*m).find(s=>s>=raw)})();
+  const hi=low+Math.max(1,Math.ceil((top-low)/step))*step;
+  const x=i=>bar?L+(R-L)*(i+.5)/n:n>1?L+(R-L)*i/(n-1):(L+R)/2, y=v=>B-(v-low)/(hi-low)*(B-T);
+  let g='';
+  for(let v=low;v<=hi+step/2;v+=step)g+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="#30363d"/><text x="${L-5}" y="${y(v)+3}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  const path=a=>{let d='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});return d};
+  if(bar){
+    const w=Math.min(28,(R-L)/n-2);
+    values.forEach((v,i)=>{if(v){const t=y(v),r=Math.min(4,B-t);g+=`<path d="M${x(i)-w/2} ${B}V${t+r}q0 ${-r} ${r} ${-r}h${w-2*r}q${r} 0 ${r} ${r}V${B}z" fill="${color}"/>`}});
+  }else{
+    if(band){
+      /* one solid shape for each unbroken stretch */
+      const half=(R-L)/Math.max(n-1,1)/2,[lo,hi_]=band;
+      const edge=(a,i)=>[x(i)-half,x(i)+half].map(px=>Math.max(L,Math.min(R,px)).toFixed(1)+' '+y(a[i]).toFixed(1));
+      let run=[];
+      for(let i=0;i<=n;i++){
+        if(i<n&&lo[i]!=null&&hi_[i]!=null){run.push(i);continue}
+        if(run.length)g+=`<path d="M${[...run.flatMap(k=>edge(hi_,k)),...run.flatMap(k=>edge(lo,k)).reverse()].join('L')}z" fill="#9aa4ae" opacity=".28"/>`;
+        run=[];
+      }
+    }
+    if(target)g+=`<path d="${path(target)}" fill="none" stroke="#9aa4ae" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    g+=`<path d="${path(values)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    if(n<=20)values.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" stroke="#161b22" stroke-width="2"/>`});
+  }
+  const every=bar?1:0;
+  if(!small)labels.forEach((l,i)=>{if(every||i===0||i===n-1||(n>8&&i===Math.floor(n/2)))g+=`<text x="${x(i)}" y="140" text-anchor="${!bar&&i===0?'start':!bar&&i===n-1?'end':'middle'}">${esc(l)}</text>`});
+  const id=charts.push({values,labels,target,band,unit,x,bar})-1;
+  const last=values.reduce((a,v,i)=>v!=null?i:a,0);
+  const svg=`<svg class="chart" data-c="${id}" viewBox="0 0 400 ${H}" role="img" aria-label="${title}">${g}<line class="cross" y1="${T}" y2="${B}" stroke="#f0f3f6" opacity="0"/></svg>`;
+  if(small)return`<div class="mini">${title}${target?' · dashed = target':''}${band?' · shaded = aim':''} <span id="read${id}">${readout(charts[id],last).replace(/^.*?: /,'')}</span></div>${svg}`;
+  return head+(band?'<div class="muted">Shaded: target heart rate</div>':'')+(target?`<div class="muted"><span style="color:${color}">━</span> Power &nbsp; <span>┅</span> Target</div>`:'')+
+    `<div class="muted" id="read${id}">${readout(charts[id],last)}</div>${svg}`;
+}
+function readout(c,i){
+  const v=c.values[i];
+  return`${esc(c.labels[i])}: <b>${v==null?'no reading':+v.toFixed(c.unit==='km'?2:0)+' '+c.unit}</b>${c.band&&c.band[0][i]!=null?' · aim '+Math.round(c.band[0][i])+'–'+Math.round(c.band[1][i]):''}${c.target&&c.target[i]?' · target '+Math.round(c.target[i])+' W':''}`;
+}
+function point(e){
+  const svg=e.target.closest&&e.target.closest('svg.chart');if(!svg)return;
+  const c=charts[+svg.dataset.c],box=svg.getBoundingClientRect(),px=(e.clientX-box.left)/box.width*400;
+  let best=0;c.values.forEach((_,i)=>{if(Math.abs(c.x(i)-px)<Math.abs(c.x(best)-px))best=i});
+  const cross=svg.querySelector('.cross');cross.setAttribute('x1',c.x(best));cross.setAttribute('x2',c.x(best));cross.setAttribute('opacity','.5');
+  $('#read'+svg.dataset.c).innerHTML=readout(c,best);
+}
+document.addEventListener('pointerdown',point);document.addEventListener('pointermove',point);
+
+/* average into at most 180 points; null means no reading */
+function thin(a){
+  const size=Math.max(1,Math.ceil(a.length/180)),out=[];
+  for(let i=0;i<a.length;i+=size){const s=a.slice(i,i+size).filter(v=>v!=null);out.push(s.length?s.reduce((p,q)=>p+q,0)/s.length:null)}
+  return out;
+}
+/* lower and upper heart rate lines from a list of power targets */
+function hrBand(watts,base){
+  const r=watts.map(w=>w?hrRange(w/base*100):null);
+  return r.some(Boolean)?[thin(r.map(x=>x&&x[0])),thin(r.map(x=>x&&x[1]))]:undefined;
+}
+function rideCharts(r){
+  charts=[];
+  const s=r.samples||[];if(!s.length)return'';
+  const labels=thin(s.map((_,i)=>i+1)).map(clock),targets=thin(s.map(x=>+x[5]||null));
+  return chart({title:'Power (W)',values:thin(s.map(x=>+x[1])),labels,color:HUE.power,unit:'W',target:targets.some(Boolean)?targets:null})+
+    chart({title:'Heart rate (bpm)',values:thin(s.map(x=>+x[3]||null)),labels,color:HUE.hr,unit:'bpm',band:hrBand(s.map(x=>+x[5]),r.ftp),empty:'No heart rate recorded. Connect a heart rate monitor before you ride.'})+
+    chart({title:'Distance (km)',values:thin(s.map(x=>x[4]/1000)),labels,color:HUE.dist,unit:'km'});
+}
+
+/* ---------- Screens ---------- */
+const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const colour=p=>p<60?'#6e7681':p<76?'#2f81f7':p<95?'#2ea043':p<106?'#d29922':'#f85149';
+function profile(w,pos,h=70){
+  if(!w.s)return'';
+  let x=0,out='';
+  for(const s of w.segs){
+    const pc=s.watts?s.watts/ftp()*100:(s.p+s.e)/2,ht=Math.min(pc,170)/170*h;
+    out+=`<rect x="${x/w.s*1000}" y="${h-ht}" width="${Math.max(s.s/w.s*1000-1,1)}" height="${ht}" fill="${colour(pc)}"/>`;x+=s.s;
+  }
+  if(pos!=null)out+=`<rect x="${pos/w.s*1000}" y="0" width="4" height="${h}" fill="#fff"/>`;
+  return`<svg viewBox="0 0 1000 ${h}" preserveAspectRatio="none" style="height:${h}px">${out}</svg>`;
+}
+function monday(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x.getTime()}
+function suggest(h){
+  const last=h[h.length-1],week=h.filter(r=>monday(r.date)===monday(Date.now()));
+  const hard=r=>r.np>r.ftp*.8;
+  if(last&&hard(last)&&Date.now()-Date.parse(last.date)<36e5*36)return'rec';
+  if(week.filter(hard).length<2&&week.length)return'ss';
+  return'z';
+}
+const length=()=>clamp(+store.get('mins',30)||30,20,90);
+const picker=()=>`<h2>Workout length</h2><div class="row"><button data-len="${length()-5}" aria-label="5 minutes shorter">−5</button><b class="mins">${length()} min</b><button data-len="${length()+5}" aria-label="5 minutes longer">+5</button></div>
+  <div class="row">${LENGTHS.map(m=>`<button class="${m===length()?'primary':''}" data-len="${m}">${m}</button>`).join('')}</div>`;
+const card=w=>`<button class="card workout" data-w="${w.id}"><b>${esc(w.name)}</b> <span class="muted">${w.id==='ramp'?'until you stop':Math.round(w.s/60)+' min'} · ${esc(w.type)}</span>${profile(w,null,36)}</button>`;
+
+function home(){
+  const h=store.get('history',[]).filter(r=>!r.demo),week=h.filter(r=>monday(r.date)===monday(Date.now()));
+  const cur=store.get('current',null);
+  app.innerHTML=`<h1>Ready to ride</h1>
+  <div class="row"><button class="primary" id="ct">${dev.ready?'Trainer connected ✓':'Connect trainer'}</button>
+  <button id="chr">${dev.hr?'Heart rate ✓':'Connect heart rate'}</button>
+  <button id="dm">${dev.demo?'Demo on ✓':'Demo mode'}</button></div>
+  ${cur?`<div class="card">You have an unfinished ride. <div class="row"><button class="primary" id="res">Resume</button><button id="sav">Save it</button><button class="danger" id="dis">Discard</button></div></div>`:''}
+  ${canAuto()?'':'<div class="muted">To connect automatically: in Chrome, open chrome://flags, set “Use the new permissions backend for Web Bluetooth” to Enabled, relaunch, then connect both devices once.</div>'}
+  <div class="row"><label>My FTP (watts) <input id="ftp" type="number" min="50" max="600" value="${ftp()}"></label></div>
+  <div class="row"><label>Age <input id="age" type="number" min="18" max="90" value="${age()}"></label>
+  <label>Max HR (optional) <input id="mhr" type="number" min="120" max="220" value="${store.get('maxhr',0)||''}" placeholder="${Math.round(208-.7*age())}"></label></div>
+  <div class="muted">Heart rate targets use a max of ${maxHR()} bpm${store.get('maxhr',0)?'':', estimated from your age'}.</div>
+  <div class="muted">150 W is only a placeholder. Set your own, or do the ramp test.</div>
+  <h2>This week</h2><div class="grid">
+  <div class="tile"><b>${week.length}</b><span>rides</span></div>
+  <div class="tile"><b>${Math.round(week.reduce((a,r)=>a+r.time,0)/60)}</b><span>minutes</span></div>
+  <div class="tile"><b>${week.reduce((a,r)=>a+r.kj,0)}</b><span>kJ</span></div></div>
+  ${todayCard()}
+  ${picker()}
+  <h2>Suggested</h2>${card(make(suggest(h),length()))}
+  <div class="row"><button id="free">Free ride</button></div>`;
+  $('#ct').onclick=connectTrainer;$('#chr').onclick=connectHR;$('#dm').onclick=demo;
+  $('#free').onclick=()=>startRide(FREE);
+  $('#ftp').onchange=e=>{const v=Math.round(+e.target.value);if(v>=50&&v<=600){store.set('ftp',v);say('FTP saved.');home()}else say('Enter an FTP from 50 to 600 watts.')};
+  $('#age').onchange=e=>{const v=Math.round(+e.target.value);if(v>=18&&v<=90){store.set('age',v);say('Age saved.');home()}else say('Enter an age from 18 to 90.')};
+  $('#mhr').onchange=e=>{const v=Math.round(+e.target.value);if(!e.target.value){store.del('maxhr');home()}else if(v>=120&&v<=220){store.set('maxhr',v);say('Max heart rate saved.');home()}else say('Enter a max heart rate from 120 to 220.')};
+  if(cur){
+    $('#res').onclick=()=>startRide(null,cur);
+    $('#sav').onclick=()=>{const w=workoutFor(cur);if(w){ride={...cur,w};finish()}};
+    $('#dis').onclick=()=>{store.del('current');home()};
+  }
+}
+let filter='';
+function library(){
+  const list=Object.keys(TYPES).filter(id=>!filter||TYPES[id]===filter).map(id=>make(id,length()));
+  app.innerHTML=`<h1>Workouts</h1>${picker()}<div class="row">
+  <select id="ft" aria-label="Workout type"><option value="">All types</option>${Object.values(TYPES).map(t=>`<option ${t===filter?'selected':''}>${t}</option>`).join('')}</select></div>
+  ${list.map(card).join('')}`;
+  $('#ft').onchange=e=>{filter=e.target.value;library()};
+}
+/* live graphs cover the whole workout: targets are drawn ahead, your numbers fill in as you ride */
+let drawn=-1;
+function liveCharts(){
+  if(ride.samples.length===drawn)return;
+  drawn=ride.samples.length;charts=[];
+  const all=ride.samples,plan=ride.w.s&&ride.wid!=='ramp';
+  const at=(x,i)=>x[6]??i;
+  const n=plan?ride.w.s:all.length;
+  const power=Array(n).fill(null),hr=Array(n).fill(null),watts=Array(n).fill(0);
+  all.forEach((x,i)=>{const k=plan?Math.min(n-1,at(x,i)):i;power[k]=x[1];hr[k]=x[3]||null});
+  if(plan){
+    let k=0;
+    for(const g of ride.w.segs)for(let t=0;t<g.s;t++)watts[k++]=Math.round(ftp()*(g.p+(g.e-g.p)*t/g.s)/100*ride.intensity/100);
+  }else if(ride.wid==='free')watts.fill(Math.round(ftp()*.65));
+  const labels=thin(Array.from({length:n},(_,i)=>i)).map(clock);
+  const show=ride.wid==='ramp'?undefined:hrBand(watts,ftp());
+  $('#live').innerHTML=
+    chart({small:true,title:'Power',values:thin(power),labels,color:HUE.power,unit:'W',target:plan?thin(watts):null,empty:'Starts when you pedal.'})+
+    chart({small:true,title:'Heart rate',values:thin(hr),labels,color:HUE.hr,unit:'bpm',band:show,empty:dev.hr||ride.demo?'Waiting for a reading.':'No heart rate monitor connected.'})+
+    chart({small:true,title:'Distance',values:thin(all.map(x=>x[4]/1000)),labels:thin(all.map((_,i)=>i+1)).map(clock),color:HUE.dist,unit:'km',empty:'Starts when you pedal.'});
+}
+function rideScreen(){
+  const free=ride.wid==='free';
+  app.innerHTML=`<h1>${esc(ride.w.name)}</h1><div class="grid">
+  <div class="tile"><b id="p">0</b><span>power (W)</span></div>
+  <div class="tile"><b id="t">0</b><span>${free?'gradient %':'target (W)'}</span></div>
+  <div class="tile"><b id="c">0</b><span>cadence</span></div>
+  <div class="tile"><b id="h">--</b><span id="aim">heart rate</span></div>
+  <div class="tile"><b id="el">0:00</b><span>ride time</span></div>
+  <div class="tile"><b id="left">--</b><span id="lab">interval</span></div></div>
+  <div id="prof"></div><div id="next" class="muted"></div>
+  <div class="row controls"><button id="dn">Easier</button><button id="up">Harder</button>
+  <button id="pz">Pause</button>${free||ride.wid==='ramp'?'':'<button id="sk">Skip</button>'}
+  <button class="danger" id="end">${ride.wid==='ramp'?'I\'m done':'Finish'}</button></div><div id="live"></div>`;
+  drawn=-1;
+  const adj=d=>{drawn=-1;if(free)ride.grade=Math.max(-5,Math.min(16,ride.grade+d*.5));else ride.intensity=Math.max(50,Math.min(150,ride.intensity+d*5));if(!free&&ride.wid!=='ramp')say('Intensity '+ride.intensity+'%');paintRide()};
+  if(ride.wid==='ramp'){$('#dn').hidden=$('#up').hidden=true}
+  $('#dn').onclick=()=>adj(-1);$('#up').onclick=()=>adj(1);
+  $('#pz').onclick=()=>{ride.manual=!ride.paused;ride.paused=!ride.paused;ride.idle=0;say(ride.paused?'Paused.':'')};
+  if($('#sk'))$('#sk').onclick=()=>{const c=segmentAt(ride.w,ride.pos);if(c)ride.pos=c.start+c.s.s};
+  $('#end').onclick=()=>{
+    if(ride.wid==='ramp'){
+      const b=stats(ride).best60,est=Math.round(b*.75);
+      if(ride.pos>360&&!ride.demo&&confirm('Estimated FTP: '+est+' W. Use it?'))store.set('ftp',est);
+      finish();
+    }else if(confirm('Finish this ride?'))finish();
+  };
+  paintRide();
+}
+function paintRide(){
+  if(view!=='ride'||!ride||!$('#p'))return;
+  const free=ride.wid==='free',c=segmentAt(ride.w,ride.pos);
+  $('#p').textContent=fresh()?live.power:0;
+  $('#t').textContent=free?ride.grade.toFixed(1):target();
+  $('#c').textContent=fresh()?Math.round(live.cadence):0;
+  const bpm=Date.now()-live.hrAt<5000&&live.hr?live.hr:0,aim=hrAim();
+  $('#h').textContent=bpm||'--';
+  $('#aim').textContent=aim?'aim '+aim[0]+'–'+aim[1]+(bpm?bpm<aim[0]?' ▼':bpm>aim[1]?' ▲':' ✓':''):'heart rate';
+  $('#el').textContent=clock(Math.floor(ride.time));
+  $('#pz').textContent=ride.paused?'Resume':'Pause';
+  liveCharts();
+  if(c){
+    $('#left').textContent=clock(c.start+c.s.s-ride.pos);$('#lab').textContent=c.s.label;
+    const n=ride.w.segs[c.i+1];$('#next').textContent=n?'Next: '+n.label+' · '+clock(n.s):'Last interval';
+    $('#prof').innerHTML=profile(ride.w,ride.pos,28);
+  }
+}
+function download(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function tcx(r){
+  const t0=Date.parse(r.date),iso=s=>new Date(t0+s*1000).toISOString();
+  const pts=r.samples.map(([s,p,c,h,d])=>`<Trackpoint><Time>${iso(+s)}</Time><DistanceMeters>${+d}</DistanceMeters>${h?`<HeartRateBpm><Value>${+h}</Value></HeartRateBpm>`:''}<Cadence>${Math.min(254,+c)}</Cadence><Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Watts>${+p}</Watts></TPX></Extensions></Trackpoint>`).join('');
+  return`<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>${iso(0)}</Id><Lap StartTime="${iso(0)}"><TotalTimeSeconds>${+r.time}</TotalTimeSeconds><DistanceMeters>${Math.round(r.dist*1000)}</DistanceMeters><Calories>${+r.kj}</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>${pts}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+}
+function summary(r){
+  const tile=(v,l)=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  app.innerHTML=`<h1>${esc(r.name)}${r.demo?' (demo)':''}</h1><div class="muted">${esc(new Date(r.date).toLocaleString('en-AU'))}</div>
+  <div class="grid">${tile(clock(r.time),'time')}${tile(+r.avg,'average W')}${tile(+r.np,'normalised W')}${tile(+r.hr||'--','average HR')}${tile(+(+r.dist).toFixed(2),'km')}${tile(+r.kj,'kJ')}${r.onTarget!=null?tile(+r.onTarget+'%','on target'):''}</div>
+  ${rideCharts(r)}
+  <div class="row"><button class="primary" id="tcx">Export for Strava</button><button id="ok">Done</button></div>`;
+  $('#tcx').onclick=()=>download('ride-'+r.date.slice(0,10)+'.tcx',tcx(r),'application/vnd.garmin.tcx+xml');
+  $('#ok').onclick=()=>show('home');
+}
+function history_(){
+  const h=store.get('history',[]),now=monday(Date.now());
+  const real=h.filter(r=>!r.demo),recent=real.slice(-20);
+  const weeks=Array.from({length:8},(_,i)=>{const d=new Date(now);d.setDate(d.getDate()-7*(7-i));
+    const rides=real.filter(r=>monday(r.date)===d.getTime());
+    return{label:d.getDate()+'/'+(d.getMonth()+1),km:rides.reduce((a,r)=>a+r.dist,0),m:Math.round(rides.reduce((a,r)=>a+r.time,0)/60)}});
+  const day=r=>new Date(r.date).toLocaleDateString('en-AU',{day:'numeric',month:'numeric'});
+  charts=[];
+  const graphs=!real.length?'<p class="muted">Graphs appear after your first ride. Demo rides are left out.</p>':
+    chart({title:'Distance per week (km)',values:weeks.map(w=>+w.km.toFixed(2)),labels:weeks.map(w=>w.label),color:HUE.dist,unit:'km',bar:true})+
+    chart({title:'Average power per ride (W)',values:recent.map(r=>+r.avg),labels:recent.map(day),color:HUE.power,unit:'W'})+
+    chart({title:'Average heart rate per ride (bpm)',values:recent.map(r=>+r.hr||null),labels:recent.map(day),color:HUE.hr,unit:'bpm',empty:'No heart rate recorded yet.'})+
+    chart({title:'Minutes per week',values:weeks.map(w=>w.m),labels:weeks.map(w=>w.label),color:HUE.mins,unit:'min',bar:true});
+  app.innerHTML=`<h1>History</h1>${graphs}
+  <div class="row"><button id="bk">Back up data</button><label class="file">Restore backup<input type="file" id="rs" accept=".json"></label></div>
+  ${h.slice().reverse().map(r=>`<button class="card workout" data-r="${+r.id}"><b>${esc(r.name)}${r.demo?' (demo)':''}</b><br><span class="muted">${esc(new Date(r.date).toLocaleDateString('en-AU'))} · ${clock(r.time)} · ${+(+r.dist).toFixed(2)} km · ${+r.avg} W · ${+r.hr||'--'} bpm · FTP ${+r.ftp}</span></button>`).join('')||'<p>No rides yet.</p>'}`;
+  $('#bk').onclick=()=>download('ride-backup.json',JSON.stringify({ftp:ftp(),history:h,plan:getPlan()}),'application/json');
+  $('#rs').onchange=async e=>{
+    try{
+      const d=JSON.parse(await e.target.files[0].text());
+      const good=d.history.filter(r=>r&&Number.isFinite(r.id)&&typeof r.date==='string'&&Array.isArray(r.samples));
+      const all=new Map([...store.get('history',[]),...good].map(r=>[r.id,r]));
+      store.set('history',[...all.values()].sort((a,b)=>a.id-b.id));
+      if(d.ftp>=50&&d.ftp<=600)store.set('ftp',d.ftp);
+      if(d.plan&&PLANS[d.plan.id]&&Number.isFinite(d.plan.start))store.set('plan',d.plan);
+      say('Backup restored.');history_();
+    }catch{say('That file is not a Ride backup.')}
+  };
+}
+function show(v){
+  if(ride&&v!=='ride')return;
+  view=v;$('#nav').hidden=v==='ride';document.body.classList.toggle('riding',v==='ride');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  ({home,library,plan,history:history_,ride:rideScreen})[v]();
+}
+document.addEventListener('click',e=>{
+  const n=e.target.closest('[data-v],[data-w],[data-r],[data-len],[data-start],[data-week],[data-done],[data-ride]');if(!n)return;
+  if(n.dataset.start||n.dataset.week||n.dataset.done||n.dataset.ride){planClick(n.dataset)}
+  else if(n.dataset.len){store.set('mins',clamp(+n.dataset.len,20,90));show(view)}
+  else if(n.dataset.v){say('');show(n.dataset.v)}
+  else if(n.dataset.w)startRide(make(n.dataset.w,length()));
+  else{const r=store.get('history',[]).find(x=>x.id===+n.dataset.r);if(r){view='summary';summary(r)}}
+});
+window.addEventListener('beforeunload',e=>{if(ride){const{w,sent,...s}=ride;store.set('current',s);e.preventDefault()}});
+show('home');
+autoConnect();
+if(!navigator.bluetooth)say('No Web Bluetooth in this browser. Use Chrome on your Galaxy. Demo mode still works.');
+</script>
+</body>
+</html>
