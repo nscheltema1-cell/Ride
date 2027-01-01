@@ -2,40 +2,53 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0a1013">
 <title>Ride</title>
 <style>
+:root{--bg:#0a1013;--card:#131c20;--raise:#1a262b;--line:#233339;--text:#eef7f5;--muted:#93aaa7;--mint:#4fe3b0;--ink:#052219}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#0d1117;color:#f0f3f6;font:16px system-ui,sans-serif;padding:12px 12px 40px;max-width:900px;margin:auto}
-h1{font-size:22px;margin:4px 0 12px}h2{font-size:17px;margin:20px 0 8px}
-button,select,input,.file{font:inherit;color:inherit;background:#21262d;border:1px solid #3d444d;border-radius:10px;padding:12px 14px;min-height:48px}
-button{cursor:pointer}.primary{background:#1f6feb;border-color:#1f6feb}.danger{background:#8e2a2a;border-color:#8e2a2a}
-input{width:110px}.file{display:inline-block;cursor:pointer}.file input{display:none}
+body{margin:0 auto;max-width:720px;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif;padding:12px 14px 96px}
+h1{font-size:24px;margin:6px 0 12px;letter-spacing:-.01em}h2{font-size:13px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.08em;color:var(--mint)}
+button,select,input,.file{font:inherit;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-height:48px}
+button{cursor:pointer}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.primary{background:var(--mint);border-color:var(--mint);color:var(--ink);font-weight:700}.danger{background:#3a1d22;border-color:#7c343d;color:#ffb3b8}
+input{width:110px}input.wide{width:100%}.file{display:inline-block;cursor:pointer}.file input{display:none}label{display:block}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin:8px 0}
-.muted{color:#9aa4ae;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+.muted{color:var(--muted);font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
-.tile{background:#161b22;border-radius:12px;padding:8px;text-align:center}
-.tile b{display:block;font-size:clamp(38px,12vw,64px);font-variant-numeric:tabular-nums;line-height:1.1}
-.tile span{color:#9aa4ae;font-size:13px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:clamp(32px,9vw,52px);font-variant-numeric:tabular-nums;line-height:1.1}
+.tile span{color:var(--muted);font-size:12px}
+.grid.week{grid-template-columns:repeat(3,1fr)}
 .mins{min-width:90px;text-align:center;font-size:22px}
 .workout{display:block;width:100%;text-align:left}
-svg.chart{touch-action:pan-y}svg text{fill:#9aa4ae;font-size:10px}
-svg{display:block;width:100%;background:#161b22;border-radius:10px;margin-top:6px}
-nav{display:flex;gap:8px;margin-bottom:10px}nav button{flex:1;padding:12px 4px}.done{border-color:#2ea043;opacity:.7}button:disabled{opacity:.35}nav button.on{border-color:#58a6ff}
-#msg{color:#ffb454;min-height:1.2em;margin:6px 0}
-.riding{padding:6px 8px}.riding h1{font-size:15px;margin:0}.riding #msg{font-size:13px;margin:2px 0;min-height:17px}
-.riding .grid{grid-template-columns:repeat(3,1fr);gap:5px}.riding .tile{padding:3px}.riding .tile b{font-size:30px}.riding .tile span{font-size:11px}
+svg.chart{touch-action:pan-y}svg text{fill:var(--muted);font-size:10px}
+svg{display:block;width:100%;background:var(--card);border-radius:12px;margin-top:8px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.brand{font-weight:800;font-size:20px;color:var(--mint)}
+.riders{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.riders button{border:0;background:none;border-radius:999px;min-height:40px;padding:6px 18px;color:var(--muted)}
+.riders button.on{background:var(--mint);color:var(--ink);font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:2px;background:#0e171a;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav button{flex:1;max-width:140px;padding:8px 0;font-size:12px;border:0;background:none;color:var(--muted)}
+nav button.on{background:#153229;color:var(--mint);font-weight:700}
+.done{border-color:var(--mint);opacity:.65}button:disabled{opacity:.35}
+#msg{color:#ffd27a;min-height:1.2em;margin:6px 0;font-size:14px}
+.riding{padding:6px 8px}.riding header{display:none}.riding h1{font-size:15px;margin:0;color:var(--mint)}.riding #msg{font-size:13px;margin:2px 0;min-height:17px}
+.riding .grid{grid-template-columns:repeat(3,1fr);gap:5px}.riding .tile{padding:2px;border-radius:12px}.riding .tile b{font-size:30px}.riding .tile span{font-size:11px}
 .riding #prof svg{margin-top:5px}.riding #next{font-size:12px}
 .controls{flex-wrap:nowrap;gap:5px;margin:5px 0}.controls button{flex:1;min-width:0;min-height:44px;padding:4px;font-size:14px}
-.mini{font-size:12px;color:#9aa4ae;margin-top:4px}.mini b{color:#f0f3f6;font-size:14px}.blank{font-size:12px;padding:8px 0}
+.mini{font-size:12px;color:var(--muted);margin-top:4px}.mini b{color:var(--text);font-size:14px}.blank{font-size:12px;padding:8px 0}
 .riding svg.chart{margin-top:1px}
 </style>
 </head>
 <body>
-<nav id="nav"><button data-v="home">Home</button><button data-v="library">Workouts</button><button data-v="plan">Plan</button><button data-v="history">History</button></nav>
+<header><span class="brand">Ride</span><div class="riders" role="group" aria-label="Who is riding"><button data-rider="N">N</button><button data-rider="C">C</button><button data-rider="Guest">Guest</button></div></header>
+<nav id="nav"><button data-v="home">Home</button><button data-v="library">Workouts</button><button data-v="plan">Plan</button><button data-v="history">History</button><button data-v="settings">Settings</button></nav>
 <div id="msg" role="status"></div>
 <main id="app"></main>
 <script>
@@ -44,11 +57,46 @@ const $=s=>document.querySelector(s);
 const app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=t=>{$('#msg').textContent=t};
+const RIDERS=['N','C','Guest'];
+/* trainer and database settings are shared; everything else belongs to one rider. N keeps the original keys. */
+const PREFIX={N:'',C:'c.',Guest:'g.'};
+const keyFor=(k,who)=>'ride.'+(['rider','trainerId','db'].includes(k)?'':PREFIX[who])+k;
+let rider='N';
+/* carry over what an earlier version saved for its second rider */
+try{
+  for(const key of Object.keys(localStorage)){
+    const m=key.match(/^ride\.[a-z]{2,}\.(.+)$/);
+    if(m){if(localStorage.getItem('ride.c.'+m[1])==null)localStorage.setItem('ride.c.'+m[1],localStorage.getItem(key));localStorage.removeItem(key)}
+  }
+  const was=JSON.parse(localStorage.getItem('ride.rider'));
+  if(RIDERS.includes(was))rider=was;else if(was&&was.length===4&&was[0]==='C')rider='C';
+}catch{}
 const store={
-  get(k,d){try{const v=localStorage.getItem('ride.'+k);return v?JSON.parse(v):d}catch{return d}},
-  set(k,v){try{localStorage.setItem('ride.'+k,JSON.stringify(v))}catch{say('Could not save: browser storage is full or blocked. Back up your data.')}},
-  del(k){try{localStorage.removeItem('ride.'+k)}catch{}}
+  get(k,d,who=rider){try{const v=localStorage.getItem(keyFor(k,who));return v?JSON.parse(v):d}catch{return d}},
+  set(k,v,who=rider){try{localStorage.setItem(keyFor(k,who),JSON.stringify(v));return true}catch{say('Could not save: browser storage is full or blocked. Back up your data.');return false}},
+  del(k){try{localStorage.removeItem(keyFor(k,rider))}catch{}}
 };
+
+let dbOpen=null;
+const db=()=>dbOpen||(dbOpen=new Promise((res,rej)=>{
+  const q=indexedDB.open('ride',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('samples');
+  q.onsuccess=()=>res(q.result);q.onerror=()=>{dbOpen=null;rej(q.error)};
+}));
+async function samplesDo(mode,act){
+  const d=await db();
+  return new Promise((res,rej)=>{const t=d.transaction('samples',mode),q=act(t.objectStore('samples'));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error)});
+}
+const saveSamples=(id,v)=>samplesDo('readwrite',o=>o.put(v,id));
+const loadSamples=async r=>r.samples||await samplesDo('readonly',o=>o.get(r.id))||[];
+const dropSamples=id=>samplesDo('readwrite',o=>o.delete(id));
+/* move rides saved by earlier versions */
+async function migrate(){
+  for(const r of store.get('history',[]).filter(r=>r.samples)){
+    try{await saveSamples(r.id,r.samples)}catch{return}
+    store.set('history',store.get('history',[]).map(x=>{if(x.id!==r.id)return x;const{samples,...rest}=x;return rest}));
+  }
+}
 
 /* ---------- Workouts: built to the chosen length. Segments are [seconds, %FTP, label, end %FTP] ---------- */
 const TYPES={rec:'Recovery',z:'Zone 2',ss:'Sweet spot',th:'Threshold',vo:'VO2max',sp:'Sprints',ramp:'FTP test'};
@@ -100,6 +148,7 @@ const dev={trainer:null,cp:null,hr:null,demo:false,ready:false};
 let queue=Promise.resolve(), pending=null;
 const fresh=()=>Date.now()-live.at<4000;
 
+const onBike=e=>parseBike(e.target.value);
 function parseBike(v){
   const f=v.getUint16(0,true);let i=2;
   if(!(f&1)){live.speed=v.getUint16(i,true)/100;i+=2}
@@ -136,7 +185,7 @@ async function setupTrainer(){
   const server=await dev.trainer.gatt.connect();
   const svc=await server.getPrimaryService(0x1826);
   const data=await svc.getCharacteristic(0x2AD2);
-  data.addEventListener('characteristicvaluechanged',e=>parseBike(e.target.value));
+  data.addEventListener('characteristicvaluechanged',onBike);
   await data.startNotifications();
   const cp=await svc.getCharacteristic(0x2AD9);
   cp.addEventListener('characteristicvaluechanged',onReply);
@@ -156,7 +205,7 @@ async function connectTrainer(){
   try{
     const d=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]},{namePrefix:'VICTORY'}],optionalServices:[0x1826]});
     say('Connecting...');await useTrainer(d);say('Trainer connected.');
-  }catch(e){dev.ready=false;say('Trainer not connected: '+e.message)}
+  }catch(e){say('Trainer not connected: '+e.message)}
   if(view!=='ride')show(view);
 }
 async function reconnect(){
@@ -165,17 +214,20 @@ async function reconnect(){
     say('Trainer disconnected. Reconnecting ('+i+'/10)...');
     try{await setupTrainer();say('Trainer reconnected.');return}catch{await new Promise(r=>setTimeout(r,2000))}
   }
-  say('Could not reconnect. Tap Connect trainer.');if(view!=='ride')show(view);
+  say(ride?'Could not reconnect. Tap Reconnect trainer.':'Could not reconnect. Tap Connect trainer.');if(view!=='ride')show(view);
 }
 const hrSeen=new WeakSet();
 async function useHR(d){
   const setup=async()=>{
+    store.set('hrId',d.id);
     const c=await (await (await d.gatt.connect()).getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
-    c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);live.hrAt=Date.now()});
-    await c.startNotifications();dev.hr=d;store.set('hrId',d.id);
+    c.addEventListener('characteristicvaluechanged',e=>{if(store.get('hrId')!==d.id)return;const v=e.target.value;live.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);live.hrAt=Date.now()});
+    await c.startNotifications();dev.hr=d;
   };
+  const who=rider;
   await setup();
-  if(!hrSeen.has(d)){hrSeen.add(d);d.addEventListener('gattserverdisconnected',()=>setup().catch(()=>{dev.hr=null;say('Heart rate monitor disconnected.')}))}
+  if(rider!==who){dev.hr=null;d.gatt.disconnect?.();return}
+  if(!hrSeen.has(d)){hrSeen.add(d);d.addEventListener('gattserverdisconnected',()=>{if(dev.hr===d)setup().catch(()=>{dev.hr=null;say('Heart rate monitor disconnected.')})})}
 }
 async function connectHR(){
   if(!navigator.bluetooth){say('This browser has no Web Bluetooth.');return}
@@ -197,7 +249,7 @@ async function waitAndUse(d,use,done,label){
     }catch{}
     stop.abort();
   }
-  for(let i=0;i<3&&!done();i++){
+  for(let i=0;i<3&&!done()&&!dev.demo;i++){
     try{await use(d);say(label+' connected.');if(view==='home')show('home');return}
     catch{await new Promise(r=>setTimeout(r,3000))}
   }
@@ -206,22 +258,42 @@ async function autoConnect(){
   if(!canAuto())return;
   try{
     const known=await navigator.bluetooth.getDevices();
-    const t=known.find(d=>d.id===store.get('trainerId')),h=known.find(d=>d.id===store.get('hrId'));
+    const who=rider,t=known.find(d=>d.id===store.get('trainerId')),h=known.find(d=>d.id===store.get('hrId'));
     if(t||h)say('Looking for your devices. Turn on the trainer and start Broadcast Heart Rate on your watch.');
     if(t)waitAndUse(t,useTrainer,()=>dev.ready,'Trainer');
-    if(h)waitAndUse(h,useHR,()=>!!dev.hr,'Heart rate monitor');
+    if(h)waitAndUse(h,useHR,()=>!!dev.hr||rider!==who,'Heart rate monitor');
   }catch{}
+}
+function switchRider(who){
+  if(ride||who===rider||!RIDERS.includes(who))return;
+  const old=dev.hr;dev.hr=null;live.hr=0;live.hrAt=0;old?.gatt.disconnect?.();
+  rider=who;try{localStorage.setItem('ride.rider',JSON.stringify(who))}catch{}
+  shownWeek=null;filter='';say('Riding as '+who+'.');
+  show(view==='summary'?'home':view);connectKnownHR();
+}
+async function connectKnownHR(){
+  if(!canAuto()||!store.get('hrId'))return;
+  const who=rider;
+  try{const d=(await navigator.bluetooth.getDevices()).find(d=>d.id===store.get('hrId'));if(d&&rider===who)waitAndUse(d,useHR,()=>!!dev.hr||rider!==who,'Heart rate monitor')}catch{}
 }
 function demo(){dev.demo=!dev.demo;say(dev.demo?'Demo mode on: numbers are simulated and demo rides do not count in totals.':'Demo mode off.');show(view)}
 
 /* ---------- Ride engine ---------- */
 let ride=null, view='home', wake=null;
-const ftp=()=>store.get('ftp',150);
-const age=()=>store.get('age',39);
-const maxHR=()=>store.get('maxhr',0)||Math.round(208-.7*age());
+const ftp=()=>store.get('ftp',rider==='N'?150:100);
+/* default age: [age on 1 January 2027, birthday month, day]. A change in Settings is kept as a difference, so it still goes up each birthday. */
+const BIRTHDAYS={N:[39,9,15],C:[33,11,3]};
+function defaultAge(now=new Date()){
+  const b=BIRTHDAYS[rider];if(!b)return 0;
+  const[a,month,day]=b,had=now.getMonth()+1>month||(now.getMonth()+1===month&&now.getDate()>=day);
+  return a+now.getFullYear()-2027+(had?1:0);
+}
+const age=()=>defaultAge()?defaultAge()+store.get('ageAdj',0):store.get('age',0);
+const setAge=v=>defaultAge()?store.set('ageAdj',v-defaultAge()):store.set('age',v);
+const maxHR=()=>store.get('maxhr',0)||(age()?Math.round(208-.7*age()):0);
 /* [low, high] in bpm for a power target given as % of FTP. Sprints are too short for heart rate to follow. */
 function hrRange(pct){
-  if(pct==null||pct>130)return null;
+  if(pct==null||pct>130||!maxHR())return null;
   const z=pct<=57?[.5,.6]:pct<=75?[.6,.7]:pct<=87?[.7,.8]:pct<=94?[.8,.87]:pct<=105?[.85,.92]:[.9,.95];
   return z.map(f=>Math.round(maxHR()*f));
 }
@@ -245,7 +317,9 @@ function target(){
   return Math.round(ftp()*(s.p+(s.e-s.p)*(ride.pos-start)/s.s)/100*ride.intensity/100);
 }
 function startRide(w,saved){
+  if(saved&&saved.demo!==dev.demo){say(saved.demo?'That was a demo ride. Turn demo mode on to resume it.':'That was a real ride. Turn demo mode off to resume it.');return}
   if(!dev.demo&&!dev.ready){say('Connect the trainer first, or turn on demo mode.');show('home');return}
+  if(!saved&&store.get('current',null)&&!confirm('You have an unfinished ride. Starting a new one deletes it. Continue?')){show('home');return}
   ride=saved?{...saved,w:workoutFor(saved),manual:true,sent:null,last:Date.now(),idle:0,paused:true}
    :{wid:w.id,mins:w.mins,w,date:new Date().toISOString(),pos:0,time:0,dist:0,samples:[],intensity:100,grade:0,demo:dev.demo,manual:false,paused:true,last:Date.now(),idle:0,acc:0,sent:null};
   if(!ride.w){ride=null;return}
@@ -266,6 +340,7 @@ function sendTarget(){
     command(bytes).then(ok=>{if(!ok&&ride===r){r.sent=null;say('Trainer did not accept the last resistance change. Retrying.')}});
   }
 }
+function saveCurrent(){if(!ride)return;ride.savedAt=ride.samples.length;const{w,sent,...s}=ride;store.set('current',s)}
 function tick(){
   if(!ride)return;
   const now=Date.now(),dt=Math.min((now-ride.last)/1000,2);ride.last=now;
@@ -285,7 +360,7 @@ function tick(){
       ride.acc-=1;
       ride.samples.push([Math.round((now-Date.parse(ride.date))/1000),fresh()?live.power:0,fresh()?Math.round(live.cadence):0,now-live.hrAt<5000?live.hr:0,Math.round(ride.dist*1000),ride.wid==='free'?0:target(),Math.floor(ride.pos)]);
     }
-    if(ride.samples.length%5===0){const{w,sent,...s}=ride;store.set('current',s)}
+    if(ride.samples.length%5===0&&ride.samples.length!==ride.savedAt)saveCurrent();
     if(ride.w.s&&ride.pos>=ride.w.s){finish();return}
   }
   sendTarget();paintRide();
@@ -304,20 +379,41 @@ function stats(r){
   const t=s.filter(x=>x[5]);
   const best60=p.length>=60?Math.max(...p.slice(59).map((_,i)=>p.slice(i,i+60).reduce((a,b)=>a+b,0)/60)):0;
   return{avg:avg(p),np,hr:avg(s.map(x=>x[3]).filter(Boolean)),kj:Math.round(p.reduce((a,b)=>a+b,0)/1000),
-    onTarget:t.length?Math.round(100*t.filter(x=>Math.abs(x[1]-x[5])<=x[5]*.07).length/n):null,best60};
+    onTarget:t.length?Math.round(100*t.filter(x=>Math.abs(x[1]-x[5])<=x[5]*.07).length/t.length):null,best60};
 }
-function finish(){
+async function finish(){
   const r=ride;if(!r)return;ride=null;
   if(wake)wake.release().catch(()=>{});
   if(dev.ready)command([0x05,50,0]);
+  view='summary';document.body.classList.remove('riding');$('#nav').hidden=false;
+  if(r.samples.length<10){store.del('current');say('Ride too short to save.');show('home');return}
+  const id=Date.now();
+  const rec={id,rider,date:r.date,name:r.w.name,type:r.w.type,demo:r.demo,time:Math.round(r.time),dist:+r.dist.toFixed(2),ftp:ftp(),...stats(r)};
+  /* the unfinished-ride copy is only removed once the ride is safely stored */
+  let saved=false;
+  try{await saveSamples(id,r.samples);saved=store.set('history',[...store.get('history',[]),rec])}catch{}
+  if(!saved){
+    const{w,sent,...keep}=r;store.set('current',keep);show('home');
+    say('Could not save this ride. It is kept as an unfinished ride: back up your data, free some space, then tap Save it.');return;
+  }
   store.del('current');
-  if(r.samples.length<10){say('Ride too short to save.');show('home');return}
-  const st=stats(r);
-  const rec={id:Date.now(),date:r.date,name:r.w.name,type:r.w.type,demo:r.demo,time:Math.round(r.time),dist:+r.dist.toFixed(2),ftp:ftp(),...st,samples:r.samples};
-  const h=store.get('history',[]);h.push(rec);store.set('history',h);
   const pl=getPlan();
   if(r.plan&&!r.demo&&pl&&pl.start===r.plan.start&&pl.id===r.plan.id&&r.time>=r.w.s*.7)markDone(r.plan.key,true);
-  say('Ride saved.');view='summary';document.body.classList.remove('riding');summary(rec);
+  say('Ride saved.');summary({...rec,samples:r.samples});
+  syncRides();
+}
+async function openRide(id){
+  const r=store.get('history',[]).find(x=>x.id===id);if(!r)return;
+  let samples=[];
+  try{samples=await loadSamples(r)}catch{say('Could not load the graphs for this ride.')}
+  if(ride)return;
+  view='summary';summary({...r,samples});
+}
+async function deleteRide(id){
+  if(!confirm('Delete this ride? This cannot be undone.'))return;
+  if(!store.set('history',store.get('history',[]).filter(r=>r.id!==id)))return;
+  await dropSamples(id).catch(()=>{});
+  say('Ride deleted.');show('history');
 }
 
 /* ---------- Training plans: 12 weeks, days Monday to Sunday ---------- */
@@ -419,7 +515,7 @@ function planClick(d){
 }
 
 /* ---------- Charts: one measure per chart; touch or hover to read a value ---------- */
-const HUE={power:'#3987e5',dist:'#199e70',hr:'#e66767',mins:'#3987e5'};
+const HUE={power:'#4fe3b0',dist:'#5aa9ff',hr:'#ff7a7a',mins:'#4fe3b0'};
 let charts=[];
 function chart({title,values,labels,color,unit,bar,target,band,empty,small}){
   const head=small?`<div class="mini">${title}</div>`:`<h2>${title}</h2>`,nums=values.filter(v=>v!=null);
@@ -431,7 +527,7 @@ function chart({title,values,labels,color,unit,bar,target,band,empty,small}){
   const hi=low+Math.max(1,Math.ceil((top-low)/step))*step;
   const x=i=>bar?L+(R-L)*(i+.5)/n:n>1?L+(R-L)*i/(n-1):(L+R)/2, y=v=>B-(v-low)/(hi-low)*(B-T);
   let g='';
-  for(let v=low;v<=hi+step/2;v+=step)g+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="#30363d"/><text x="${L-5}" y="${y(v)+3}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  for(let v=low;v<=hi+step/2;v+=step)g+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="#233339"/><text x="${L-5}" y="${y(v)+3}" text-anchor="end">${+v.toFixed(2)}</text>`;
   const path=a=>{let d='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});return d};
   if(bar){
     const w=Math.min(28,(R-L)/n-2);
@@ -444,13 +540,13 @@ function chart({title,values,labels,color,unit,bar,target,band,empty,small}){
       let run=[];
       for(let i=0;i<=n;i++){
         if(i<n&&lo[i]!=null&&hi_[i]!=null){run.push(i);continue}
-        if(run.length)g+=`<path d="M${[...run.flatMap(k=>edge(hi_,k)),...run.flatMap(k=>edge(lo,k)).reverse()].join('L')}z" fill="#9aa4ae" opacity=".28"/>`;
+        if(run.length)g+=`<path d="M${[...run.flatMap(k=>edge(hi_,k)),...run.flatMap(k=>edge(lo,k)).reverse()].join('L')}z" fill="#93aaa7" opacity=".28"/>`;
         run=[];
       }
     }
-    if(target)g+=`<path d="${path(target)}" fill="none" stroke="#9aa4ae" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    if(target)g+=`<path d="${path(target)}" fill="none" stroke="#93aaa7" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     g+=`<path d="${path(values)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
-    if(n<=20)values.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" stroke="#161b22" stroke-width="2"/>`});
+    if(n<=20)values.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" stroke="#131c20" stroke-width="2"/>`});
   }
   const every=bar?1:0;
   if(!small)labels.forEach((l,i)=>{if(every||i===0||i===n-1||(n>8&&i===Math.floor(n/2)))g+=`<text x="${x(i)}" y="140" text-anchor="${!bar&&i===0?'start':!bar&&i===n-1?'end':'middle'}">${esc(l)}</text>`});
@@ -494,9 +590,45 @@ function rideCharts(r){
     chart({title:'Distance (km)',values:thin(s.map(x=>x[4]/1000)),labels,color:HUE.dist,unit:'km'});
 }
 
+/* ---------- Database: each real ride is added to a Supabase table. The key stays on this phone. ---------- */
+const dbConfig=()=>store.get('db',null);
+const UPLOADS=['N','C'];
+const waiting=()=>UPLOADS.flatMap(who=>store.get('history',[],who).filter(r=>!r.demo&&!r.synced).map(r=>({who,r})));
+let syncing=false,syncNote='';
+const markSynced=(who,id,on)=>store.set('history',store.get('history',[],who).map(x=>x.id===id?{...x,synced:on}:x),who);
+async function syncRides(){
+  const c=dbConfig();if(!c||syncing)return;
+  syncing=true;syncNote='';
+  try{
+    for(const{who,r}of waiting()){
+      const samples=await loadSamples(r);
+      const res=await fetch(c.url+'/rest/v1/rides',{method:'POST',
+        headers:{apikey:c.key,'Content-Type':'application/json',Prefer:'return=minimal'},
+        body:JSON.stringify({rider:who,id:r.id,started_at:r.date,workout:r.name,type:r.type||null,duration_s:r.time,distance_km:r.dist,avg_power:r.avg,np_power:r.np,avg_hr:r.hr||null,kj:r.kj,ftp:r.ftp,samples})});
+      /* 409 means this ride is already in the database */
+      if(res.ok||res.status===409)markSynced(who,r.id,true);
+      else{const e=await res.json().catch(()=>({}));syncNote='Database refused the upload ('+res.status+(e.message?': '+e.message:'')+').';break}
+    }
+  }catch{syncNote='Could not reach the database. Rides will upload later.'}
+  syncing=false;
+  if(syncNote&&!ride)say(syncNote);
+  if(view==='settings')settings();
+}
+window.addEventListener('online',syncRides);
+function saveDatabase(){
+  const url=$('#dburl').value.trim().replace(/\/(rest\/v1)?\/?$/,''),key=$('#dbkey').value.trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)){say('The URL should look like https://yourproject.supabase.co');return}
+  if(!key||key.startsWith('sb_secret_')){say(key?'That is a secret key. Use the publishable key instead.':'Enter the publishable key.');return}
+  const old=dbConfig();
+  if(!store.set('db',{url,key}))return;
+  /* a different database needs every ride again */
+  if(old&&old.url!==url)RIDERS.forEach(who=>store.set('history',store.get('history',[],who).map(r=>({...r,synced:false})),who));
+  say('Database saved. Uploading...');syncRides().then(()=>{if(!syncNote)say(waiting().length?'Some rides are still waiting.':'All rides are in the database.')});
+}
+
 /* ---------- Screens ---------- */
 const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const colour=p=>p<60?'#6e7681':p<76?'#2f81f7':p<95?'#2ea043':p<106?'#d29922':'#f85149';
+const colour=p=>p<60?'#4b646a':p<76?'#5aa9ff':p<95?'#4fe3b0':p<106?'#ffc861':'#ff7a7a';
 function profile(w,pos,h=70){
   if(!w.s)return'';
   let x=0,out='';
@@ -523,18 +655,14 @@ const card=w=>`<button class="card workout" data-w="${w.id}"><b>${esc(w.name)}</
 function home(){
   const h=store.get('history',[]).filter(r=>!r.demo),week=h.filter(r=>monday(r.date)===monday(Date.now()));
   const cur=store.get('current',null);
-  app.innerHTML=`<h1>Ready to ride</h1>
+  app.innerHTML=`<h1>Ready to ride, ${rider}</h1>
   <div class="row"><button class="primary" id="ct">${dev.ready?'Trainer connected ✓':'Connect trainer'}</button>
   <button id="chr">${dev.hr?'Heart rate ✓':'Connect heart rate'}</button>
   <button id="dm">${dev.demo?'Demo on ✓':'Demo mode'}</button></div>
   ${cur?`<div class="card">You have an unfinished ride. <div class="row"><button class="primary" id="res">Resume</button><button id="sav">Save it</button><button class="danger" id="dis">Discard</button></div></div>`:''}
-  ${canAuto()?'':'<div class="muted">To connect automatically: in Chrome, open chrome://flags, set “Use the new permissions backend for Web Bluetooth” to Enabled, relaunch, then connect both devices once.</div>'}
-  <div class="row"><label>My FTP (watts) <input id="ftp" type="number" min="50" max="600" value="${ftp()}"></label></div>
-  <div class="row"><label>Age <input id="age" type="number" min="18" max="90" value="${age()}"></label>
-  <label>Max HR (optional) <input id="mhr" type="number" min="120" max="220" value="${store.get('maxhr',0)||''}" placeholder="${Math.round(208-.7*age())}"></label></div>
-  <div class="muted">Heart rate targets use a max of ${maxHR()} bpm${store.get('maxhr',0)?'':', estimated from your age'}.</div>
-  <div class="muted">150 W is only a placeholder. Set your own, or do the ramp test.</div>
-  <h2>This week</h2><div class="grid">
+  <div class="muted">FTP ${ftp()} W${maxHR()?' · max HR '+maxHR()+' bpm':''}</div>
+  ${age()||store.get('maxhr',0)?'':'<div class="card">Add your age and FTP in Settings before your first ride, so the targets suit you.</div>'}
+  <h2>This week</h2><div class="grid week">
   <div class="tile"><b>${week.length}</b><span>rides</span></div>
   <div class="tile"><b>${Math.round(week.reduce((a,r)=>a+r.time,0)/60)}</b><span>minutes</span></div>
   <div class="tile"><b>${week.reduce((a,r)=>a+r.kj,0)}</b><span>kJ</span></div></div>
@@ -544,14 +672,33 @@ function home(){
   <div class="row"><button id="free">Free ride</button></div>`;
   $('#ct').onclick=connectTrainer;$('#chr').onclick=connectHR;$('#dm').onclick=demo;
   $('#free').onclick=()=>startRide(FREE);
-  $('#ftp').onchange=e=>{const v=Math.round(+e.target.value);if(v>=50&&v<=600){store.set('ftp',v);say('FTP saved.');home()}else say('Enter an FTP from 50 to 600 watts.')};
-  $('#age').onchange=e=>{const v=Math.round(+e.target.value);if(v>=18&&v<=90){store.set('age',v);say('Age saved.');home()}else say('Enter an age from 18 to 90.')};
-  $('#mhr').onchange=e=>{const v=Math.round(+e.target.value);if(!e.target.value){store.del('maxhr');home()}else if(v>=120&&v<=220){store.set('maxhr',v);say('Max heart rate saved.');home()}else say('Enter a max heart rate from 120 to 220.')};
   if(cur){
     $('#res').onclick=()=>startRide(null,cur);
     $('#sav').onclick=()=>{const w=workoutFor(cur);if(w){ride={...cur,w};finish()}};
-    $('#dis').onclick=()=>{store.del('current');home()};
+    $('#dis').onclick=()=>{if(confirm('Discard the unfinished ride?')){store.del('current');home()}};
   }
+}
+function settings(){
+  const c=dbConfig(),n=waiting().length;
+  app.innerHTML=`<h1>Settings</h1>
+  <h2>${rider}</h2><div class="card">
+  <div class="row"><label>FTP (watts) <input id="ftp" type="number" min="50" max="600" value="${ftp()}"></label>
+  <label>Age <input id="age" type="number" min="18" max="90" value="${age()||''}"></label>
+  <label>Max HR <input id="mhr" type="number" min="120" max="220" value="${store.get('maxhr',0)||''}" placeholder="${age()?Math.round(208-.7*age()):''}"></label></div>
+  <div class="muted">${maxHR()?'Heart rate targets use a max of '+maxHR()+' bpm.':'Enter an age to see heart rate targets.'} The starting FTP is only a placeholder. Set your own, or do the ramp test.</div></div>
+  <h2>Database (shared)</h2><div class="card"><div class="muted">Guest rides are not uploaded.</div>
+  <label>Supabase project URL <input class="wide" id="dburl" type="url" value="${esc(c?.url||'')}" placeholder="https://yourproject.supabase.co"></label>
+  <label>Publishable key <input class="wide" id="dbkey" type="password" value="${esc(c?.key||'')}" autocomplete="off" placeholder="sb_publishable_..."></label>
+  <div class="row"><button class="primary" id="dbsave">Save</button>${c?'<button id="dbsync">Sync now</button><button class="danger" id="dboff">Turn off</button>':''}</div>
+  <div class="muted">${c?(n?n+' ride(s) waiting to upload.':'All rides are uploaded.'):'Not set up. Rides stay on this phone.'}${syncNote?' '+esc(syncNote):''}</div></div>
+  <h2>Backup for ${rider}</h2><div class="card"><div class="row"><button id="bk">Back up data</button><label class="file">Restore backup<input type="file" id="rs" accept=".json"></label></div></div>
+  ${canAuto()?'':'<div class="muted">To connect devices automatically: in Chrome, open chrome://flags, set “Use the new permissions backend for Web Bluetooth” to Enabled, relaunch, then connect both devices once.</div>'}`;
+  $('#ftp').onchange=e=>{const v=Math.round(+e.target.value);if(v>=50&&v<=600){store.set('ftp',v);say('FTP saved.');settings()}else say('Enter an FTP from 50 to 600 watts.')};
+  $('#age').onchange=e=>{const v=Math.round(+e.target.value);if(v>=18&&v<=90){setAge(v);say('Age saved.');settings()}else say('Enter an age from 18 to 90.')};
+  $('#mhr').onchange=e=>{const v=Math.round(+e.target.value);if(!e.target.value){store.del('maxhr');settings()}else if(v>=120&&v<=220){store.set('maxhr',v);say('Max heart rate saved.');settings()}else say('Enter a max heart rate from 120 to 220.')};
+  $('#dbsave').onclick=saveDatabase;
+  if(c){$('#dbsync').onclick=()=>syncRides().then(()=>{if(!syncNote)say('Sync finished.')});$('#dboff').onclick=()=>{try{localStorage.removeItem('ride.db')}catch{}say('Database sync turned off.');settings()}}
+  bindBackup();
 }
 let filter='';
 function library(){
@@ -584,18 +731,19 @@ function liveCharts(){
 }
 function rideScreen(){
   const free=ride.wid==='free';
-  app.innerHTML=`<h1>${esc(ride.w.name)}</h1><div class="grid">
+  app.innerHTML=`<h1>${esc(ride.w.name)} · ${rider}</h1><div class="grid">
   <div class="tile"><b id="p">0</b><span>power (W)</span></div>
   <div class="tile"><b id="t">0</b><span>${free?'gradient %':'target (W)'}</span></div>
   <div class="tile"><b id="c">0</b><span>cadence</span></div>
   <div class="tile"><b id="h">--</b><span id="aim">heart rate</span></div>
   <div class="tile"><b id="el">0:00</b><span>ride time</span></div>
   <div class="tile"><b id="left">--</b><span id="lab">interval</span></div></div>
-  <div id="prof"></div><div id="next" class="muted"></div>
+  <button id="rc" class="primary" hidden>Reconnect trainer</button><div id="prof"></div><div id="next" class="muted"></div>
   <div class="row controls"><button id="dn">Easier</button><button id="up">Harder</button>
   <button id="pz">Pause</button>${free||ride.wid==='ramp'?'':'<button id="sk">Skip</button>'}
   <button class="danger" id="end">${ride.wid==='ramp'?'I\'m done':'Finish'}</button></div><div id="live"></div>`;
   drawn=-1;
+  $('#rc').onclick=connectTrainer;
   const adj=d=>{drawn=-1;if(free)ride.grade=Math.max(-5,Math.min(16,ride.grade+d*.5));else ride.intensity=Math.max(50,Math.min(150,ride.intensity+d*5));if(!free&&ride.wid!=='ramp')say('Intensity '+ride.intensity+'%');paintRide()};
   if(ride.wid==='ramp'){$('#dn').hidden=$('#up').hidden=true}
   $('#dn').onclick=()=>adj(-1);$('#up').onclick=()=>adj(1);
@@ -603,6 +751,7 @@ function rideScreen(){
   if($('#sk'))$('#sk').onclick=()=>{const c=segmentAt(ride.w,ride.pos);if(c)ride.pos=c.start+c.s.s};
   $('#end').onclick=()=>{
     if(ride.wid==='ramp'){
+      if(!confirm('End the test?'))return;
       const b=stats(ride).best60,est=Math.round(b*.75);
       if(ride.pos>360&&!ride.demo&&confirm('Estimated FTP: '+est+' W. Use it?'))store.set('ftp',est);
       finish();
@@ -619,6 +768,7 @@ function paintRide(){
   const bpm=Date.now()-live.hrAt<5000&&live.hr?live.hr:0,aim=hrAim();
   $('#h').textContent=bpm||'--';
   $('#aim').textContent=aim?'aim '+aim[0]+'–'+aim[1]+(bpm?bpm<aim[0]?' ▼':bpm>aim[1]?' ▲':' ✓':''):'heart rate';
+  $('#rc').hidden=ride.demo||dev.ready;
   $('#el').textContent=clock(Math.floor(ride.time));
   $('#pz').textContent=ride.paused?'Resume':'Pause';
   liveCharts();
@@ -642,7 +792,8 @@ function summary(r){
   app.innerHTML=`<h1>${esc(r.name)}${r.demo?' (demo)':''}</h1><div class="muted">${esc(new Date(r.date).toLocaleString('en-AU'))}</div>
   <div class="grid">${tile(clock(r.time),'time')}${tile(+r.avg,'average W')}${tile(+r.np,'normalised W')}${tile(+r.hr||'--','average HR')}${tile(+(+r.dist).toFixed(2),'km')}${tile(+r.kj,'kJ')}${r.onTarget!=null?tile(+r.onTarget+'%','on target'):''}</div>
   ${rideCharts(r)}
-  <div class="row"><button class="primary" id="tcx">Export for Strava</button><button id="ok">Done</button></div>`;
+  <div class="row"><button class="primary" id="tcx">Export for Strava</button><button id="ok">Done</button><button class="danger" id="del">Delete</button></div>`;
+  $('#del').onclick=()=>deleteRide(r.id);
   $('#tcx').onclick=()=>download('ride-'+r.date.slice(0,10)+'.tcx',tcx(r),'application/vnd.garmin.tcx+xml');
   $('#ok').onclick=()=>show('home');
 }
@@ -660,36 +811,52 @@ function history_(){
     chart({title:'Average heart rate per ride (bpm)',values:recent.map(r=>+r.hr||null),labels:recent.map(day),color:HUE.hr,unit:'bpm',empty:'No heart rate recorded yet.'})+
     chart({title:'Minutes per week',values:weeks.map(w=>w.m),labels:weeks.map(w=>w.label),color:HUE.mins,unit:'min',bar:true});
   app.innerHTML=`<h1>History</h1>${graphs}
-  <div class="row"><button id="bk">Back up data</button><label class="file">Restore backup<input type="file" id="rs" accept=".json"></label></div>
   ${h.slice().reverse().map(r=>`<button class="card workout" data-r="${+r.id}"><b>${esc(r.name)}${r.demo?' (demo)':''}</b><br><span class="muted">${esc(new Date(r.date).toLocaleDateString('en-AU'))} · ${clock(r.time)} · ${+(+r.dist).toFixed(2)} km · ${+r.avg} W · ${+r.hr||'--'} bpm · FTP ${+r.ftp}</span></button>`).join('')||'<p>No rides yet.</p>'}`;
-  $('#bk').onclick=()=>download('ride-backup.json',JSON.stringify({ftp:ftp(),history:h,plan:getPlan()}),'application/json');
+}
+function bindBackup(){
+  $('#bk').onclick=async()=>{
+    try{
+      const all=await Promise.all(store.get('history',[]).map(async r=>({...r,samples:await loadSamples(r)})));
+      download('ride-backup-'+rider+'.json',JSON.stringify({rider,ftp:ftp(),age:age(),maxhr:store.get('maxhr',0),mins:length(),history:all,plan:getPlan()}),'application/json');
+    }catch{say('Could not create the backup.')}
+  };
   $('#rs').onchange=async e=>{
     try{
       const d=JSON.parse(await e.target.files[0].text());
+      const from=d.rider||'N';
+      if(from!==rider&&!confirm('This backup belongs to '+from+'. Restore it into '+rider+'?'))return;
       const good=d.history.filter(r=>r&&Number.isFinite(r.id)&&typeof r.date==='string'&&Array.isArray(r.samples));
-      const all=new Map([...store.get('history',[]),...good].map(r=>[r.id,r]));
-      store.set('history',[...all.values()].sort((a,b)=>a.id-b.id));
-      if(d.ftp>=50&&d.ftp<=600)store.set('ftp',d.ftp);
+      const all=new Map(store.get('history',[]).map(r=>[r.id,r]));
+      for(const{samples,...r}of good){await saveSamples(r.id,samples);all.set(r.id,{...r,rider,synced:false})}
+      if(!store.set('history',[...all.values()].sort((a,b)=>a.id-b.id)))return;
+      const num=(k,lo,hi)=>{if(d[k]>=lo&&d[k]<=hi)store.set(k,d[k])};
+      num('ftp',50,600);if(d.age>=18&&d.age<=90)setAge(d.age);num('maxhr',120,220);num('mins',20,90);
       if(d.plan&&PLANS[d.plan.id]&&Number.isFinite(d.plan.start))store.set('plan',d.plan);
-      say('Backup restored.');history_();
-    }catch{say('That file is not a Ride backup.')}
+      say('Backup restored.');settings();syncRides();
+    }catch{say('That file could not be restored. Check it is a Ride backup.')}
   };
 }
 function show(v){
   if(ride&&v!=='ride')return;
   view=v;$('#nav').hidden=v==='ride';document.body.classList.toggle('riding',v==='ride');
+  document.querySelectorAll('.riders button').forEach(b=>{b.classList.toggle('on',b.dataset.rider===rider);b.setAttribute('aria-pressed',b.dataset.rider===rider)});
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  ({home,library,plan,history:history_,ride:rideScreen})[v]();
+  ({home,library,plan,history:history_,settings,ride:rideScreen})[v]();
 }
 document.addEventListener('click',e=>{
-  const n=e.target.closest('[data-v],[data-w],[data-r],[data-len],[data-start],[data-week],[data-done],[data-ride]');if(!n)return;
+  const n=e.target.closest('[data-v],[data-w],[data-r],[data-len],[data-start],[data-week],[data-done],[data-ride],[data-rider]');if(!n)return;
+  if(n.dataset.rider){switchRider(n.dataset.rider);return}
   if(n.dataset.start||n.dataset.week||n.dataset.done||n.dataset.ride){planClick(n.dataset)}
   else if(n.dataset.len){store.set('mins',clamp(+n.dataset.len,20,90));show(view)}
   else if(n.dataset.v){say('');show(n.dataset.v)}
   else if(n.dataset.w)startRide(make(n.dataset.w,length()));
-  else{const r=store.get('history',[]).find(x=>x.id===+n.dataset.r);if(r){view='summary';summary(r)}}
+  else openRide(+n.dataset.r);
 });
-window.addEventListener('beforeunload',e=>{if(ride){const{w,sent,...s}=ride;store.set('current',s);e.preventDefault()}});
+window.addEventListener('beforeunload',e=>{if(ride){saveCurrent();e.preventDefault()}});
+window.addEventListener('pagehide',saveCurrent);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveCurrent()});
+navigator.storage?.persist?.();
+migrate().then(syncRides);
 show('home');
 autoConnect();
 if(!navigator.bluetooth)say('No Web Bluetooth in this browser. Use Chrome on your Galaxy. Demo mode still works.');
